@@ -25,6 +25,10 @@ create table coffee_records (
   source_line bigint not null check (source_line > 1)
 );
 
+-- Only these two made realistic filters faster on a million rows; NOTES.md has the numbers.
+create index coffee_records_age_idx on coffee_records (age);
+create index coffee_records_coffee_intake_idx on coffee_records (coffee_intake);
+
 -- Everything that was not loaded as it arrived, so no data is ever lost:
 --   corrected   loaded after a format fix
 --   invalid     rejected by validation

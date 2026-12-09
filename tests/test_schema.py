@@ -178,3 +178,16 @@ def test_audit_rejects_unknown_event(db: Db) -> None:
 def test_source_hash_must_be_sha256_hex(db: Db, value: str) -> None:
     with pytest.raises(errors.CheckViolation):
         insert_audit(db, source_hash=value)
+
+
+def test_records_have_only_the_measured_indexes(db: Db, test_schema: str) -> None:
+    """Every index slows down the load, so each one must earn its place (see NOTES.md)."""
+    rows = db.execute(
+        "select indexname from pg_indexes where schemaname = %s and tablename = 'coffee_records'",
+        [test_schema],
+    ).fetchall()
+    assert set(rows) == {
+        ("coffee_records_pkey",),
+        ("coffee_records_age_idx",),
+        ("coffee_records_coffee_intake_idx",),
+    }
