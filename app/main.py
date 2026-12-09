@@ -1,13 +1,11 @@
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
-from typing import Annotated
 
-from fastapi import Depends, FastAPI
-from psycopg import Connection
-from psycopg.rows import DictRow
+from fastapi import FastAPI
 from pydantic import BaseModel
 
-from app.db import create_pool, get_conn
+from app.db import Conn, create_pool
+from app.records.router import router as records_router
 
 
 @asynccontextmanager
@@ -19,7 +17,7 @@ async def lifespan(app: FastAPI) -> AsyncIterator[None]:
 
 app = FastAPI(title="Coffee Health API", lifespan=lifespan)
 
-Conn = Annotated[Connection[DictRow], Depends(get_conn)]
+app.include_router(records_router)
 
 
 class Health(BaseModel):
@@ -31,6 +29,3 @@ class Health(BaseModel):
 def health(conn: Conn) -> Health:
     conn.execute("select 1")
     return Health(status="ok", database="ok")
-
-
-# TODO (Part 2): add the endpoint(s) that serve the coffee health records.
