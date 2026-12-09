@@ -2,7 +2,7 @@
 
 from collections.abc import Sequence
 from decimal import Decimal
-from typing import Annotated, Self
+from typing import Annotated, Literal, Self
 
 from pydantic import AfterValidator, BaseModel, ConfigDict, Field, model_validator
 
@@ -79,11 +79,29 @@ class RecordFilters(BaseModel):
         return self
 
 
+GroupBy = Literal[
+    "country",
+    "gender",
+    "sleep_quality",
+    "stress_level",
+    "health_issues",
+    "occupation",
+    "coffee_intake",
+]
+
+
 class RecordQuery(RecordFilters):
     after_id: int = Field(
         default=0, ge=0, le=RANGES["id"].high, description="`next_after_id` of the previous page."
     )
     limit: int = Field(default=50, ge=1, le=200)
+
+
+class SummaryQuery(RecordFilters):
+    group_by: GroupBy = Field(
+        default="country",
+        description="`coffee_intake` groups by whole cups: 2 means 2.0 up to 2.99.",
+    )
 
 
 class CoffeeRecord(BaseModel):
@@ -110,3 +128,23 @@ class RecordPage(BaseModel):
     next_after_id: int | None = Field(
         description="Send it as `after_id` to get the next page. Null on the last page."
     )
+
+
+class SummaryGroup(BaseModel):
+    """Averages are rounded to two decimals."""
+
+    group: str
+    count: int
+    avg_age: float
+    avg_coffee_intake: float
+    avg_caffeine_mg: float
+    avg_sleep_hours: float
+    avg_bmi: float
+    avg_heart_rate: float
+    avg_physical_activity_hours: float
+
+
+class RecordSummary(BaseModel):
+    group_by: GroupBy
+    total: int = Field(description="Records that match the filters.")
+    groups: list[SummaryGroup]

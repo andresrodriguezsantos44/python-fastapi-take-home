@@ -1,18 +1,23 @@
+from collections import defaultdict
 from collections.abc import Callable, Iterator
+from decimal import Decimal
 from pathlib import Path
 
 import psycopg
 import pytest
 from fastapi.testclient import TestClient
+from psycopg import sql
 from psycopg.conninfo import make_conninfo
 from pydantic import BaseModel
 
 from app.config import settings
+from app.domain import CATEGORIES
 from app.ingest.cleaning import Record
 from app.ingest.loader import load
 from app.main import app
-from app.records.schemas import RecordPage
-from tests.rows import StoredRecord, records
+from app.records import repository
+from app.records.schemas import RecordFilters, RecordPage, RecordSummary, SummaryGroup
+from tests.rows import Db, StoredRecord, records
 
 DATASET = Path(__file__).parent.parent / "data" / "coffee_health_raw.csv"
 
@@ -239,6 +244,110 @@ def test_inverted_range(api: TestClient, field: str) -> None:
 
 def test_error_names_the_parameter(api: TestClient) -> None:
     assert get_error(api, "limit=201").loc == ["query", "limit"]
+
+
+# --- Summary ------------------------------------------------------------------
+
+# For each average: the value in one record, and the result in the summary.
+AVERAGES: list[tuple[Callable[[StoredRecord], int | Decimal], Callable[[SummaryGroup], float]]] = [
+    (lambda r: r.age, lambda g: g.avg_age),
+    (lambda r: r.coffee_intake, lambda g: g.avg_coffee_intake),
+    (lambda r: r.caffeine_mg, lambda g: g.avg_caffeine_mg),
+    (lambda r: r.sleep_hours, lambda g: g.avg_sleep_hours),
+    (lambda r: r.bmi, lambda g: g.avg_bmi),
+    (lambda r: r.heart_rate, lambda g: g.avg_heart_rate),
+    (lambda r: r.physical_activity_hours, lambda g: g.avg_physical_activity_hours),
+]
+GROUP_OF: dict[str, Callable[[StoredRecord], str]] = {
+    "country": lambda r: r.country,
+    "gender": lambda r: r.gender,
+    "sleep_quality": lambda r: r.sleep_quality,
+    "stress_level": lambda r: r.stress_level,
+    "health_issues": lambda r: r.health_issues,
+    "occupation": lambda r: r.occupation,
+    "coffee_intake": lambda r: str(int(r.coffee_intake)),
+}
+
+
+def get_summary(api: TestClient, query: str) -> RecordSummary:
+    response = api.get(f"/records/summary?{query}")
+    assert response.status_code == 200, response.text
+    return RecordSummary.model_validate_json(response.content, strict=True)
+
+
+@pytest.mark.parametrize("query", ["", "country=Germany&country=Italy&smoking=true&min_age=30"])
+@pytest.mark.parametrize("group_by", GROUP_OF)
+def test_summary(api: TestClient, rows: list[StoredRecord], group_by: str, query: str) -> None:
+    expected: dict[str, list[StoredRecord]] = defaultdict(list)
+    for r in rows:
+        if not query or (r.country in ("Germany", "Italy") and r.smoking and r.age >= 30):
+            expected[GROUP_OF[group_by](r)].append(r)
+
+    summary = get_summary(api, f"group_by={group_by}&{query}")
+
+    assert summary.group_by == group_by
+    assert {g.group: g.count for g in summary.groups} == {
+        name: len(members) for name, members in expected.items()
+    }
+    for group in summary.groups:
+        members = expected[group.group]
+        for value_of, average_of in AVERAGES:
+            average = sum(float(value_of(r)) for r in members) / len(members)
+            # Half a cent for rounding to two decimals, plus room for float error.
+            assert average_of(group) == pytest.approx(average, abs=0.00501)
+
+
+@pytest.mark.parametrize(("query", "_"), FILTERS, ids=[query for query, _ in FILTERS])
+def test_summary_counts_what_the_list_returns(api: TestClient, query: str, _: Predicate) -> None:
+    summary = get_summary(api, query)
+    assert summary.total == len(get_ids(api, query))
+    assert summary.total == sum(group.count for group in summary.groups)
+
+
+def test_summary_groups_by_country_by_default(api: TestClient) -> None:
+    summary = get_summary(api, "")
+    assert (summary.group_by, summary.total) == ("country", 9_975)
+    names = [group.group for group in summary.groups]
+    assert len(names) == 20
+    assert names == sorted(names)
+
+
+@pytest.mark.parametrize("group_by", CATEGORIES)
+def test_summary_keeps_the_natural_order(api: TestClient, group_by: str) -> None:
+    names = [group.group for group in get_summary(api, f"group_by={group_by}").groups]
+    assert names == [name for name in CATEGORIES[group_by] if name in names]
+    assert len(names) > 1
+
+
+def test_summary_orders_coffee_as_numbers(
+    db: Db, test_schema: str, rows: list[StoredRecord]
+) -> None:
+    # No real record reaches 10 cups. This edited copy hides the table until the rollback.
+    db.execute(
+        sql.SQL(
+            "create temp table coffee_records on commit drop as select * from {} where id = any(%s)"
+        ).format(sql.Identifier(test_schema, "coffee_records")),
+        [[r.id for r in rows[:4]]],
+    )
+    for row, cups in zip(rows, ["10.5", "9", "2.99", "2"], strict=False):
+        db.execute(
+            "update pg_temp.coffee_records set coffee_intake = %s::numeric where id = %s",
+            [cups, row.id],
+        )
+    groups = repository.summarize_records(db, RecordFilters(), "coffee_intake")
+    assert [(g.group, g.count) for g in groups] == [("2", 2), ("9", 1), ("10", 1)]
+
+
+def test_summary_without_results(api: TestClient) -> None:
+    summary = get_summary(api, "country=Atlantis")
+    assert summary == RecordSummary(group_by="country", total=0, groups=[])
+
+
+@pytest.mark.parametrize(
+    "query", ["group_by=age", "group_by=", "limit=10", "min_age=20&max_age=10", "gender=Robot"]
+)
+def test_summary_invalid_parameter(api: TestClient, query: str) -> None:
+    assert api.get(f"/records/summary?{query}").status_code == 422
 
 
 # --- Documentation ------------------------------------------------------------
