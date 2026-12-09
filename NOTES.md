@@ -38,6 +38,20 @@ Rangos aceptados, con límites incluidos. Son un supuesto: amplios a propósito,
 
 **IDs contradictorios (4):** se carga la última versión y la otra queda en la auditoría. Es un supuesto, porque ninguna fecha indica cuál es la correcta.
 
+## Revisión humana
+
+**Lo que no se carga no se borra:** queda en `ingest_audit`, separado de los datos válidos, para que una persona lo revise. Se guarda la línea original, su número y el motivo.
+
+La revisión no está implementada. Se haría desde un front end, donde la persona vería cada caso y decidiría:
+
+| Decisión | Ejemplo | Efecto |
+| --- | --- | --- |
+| **Rechazar** | Edad de 212, sin dato real | No se carga; el original se conserva |
+| **Actualizar** | Dos filas con el mismo ID | Corrige el registro existente |
+| **Crear** | Edad `4O`, confirmada como 40 | Añade el registro, con las mismas validaciones |
+
+Habría que guardar quién decidió, cuándo y por qué, y evitar que una carga posterior deshaga la decisión.
+
 ## Garantías de la carga
 
 - **Todo o nada:** una sola transacción. Si las cuentas no cuadran al final, se cancela.
