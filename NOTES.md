@@ -95,7 +95,7 @@ Era unas 4 veces más rápido limpiando (3 s frente a 12,5 s por millón), pero 
 ## Límites conocidos
 
 - **Resumen:** lee todos los registros filtrados (131 ms por millón). Llegaría al límite de 5 s hacia los 38 millones, o antes si la tabla no cabe en memoria. Solución: una vista materializada.
-- **Cargas enormes:** un fallo al final obliga a repetirlas. Solución: cargar por lotes.
+- **Cargas enormes** (por ejemplo, 100 millones de filas): la memoria no crece, pero un fallo al final obliga a repetirlas. Solución: cargar por lotes, aunque se perdería el «todo o nada» del archivo completo.
 - **Archivos antiguos:** recargar uno reemplaza valores más nuevos, aunque guarda copia.
 - **Cambios de reglas:** si se endurecen, los registros ya cargados no se revisan.
 - **Países:** se valida la forma del nombre, no que exista.
