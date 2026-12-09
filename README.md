@@ -52,7 +52,7 @@ docker --version
    make dev
    ```
 
-   Open [http://localhost:8000/docs](http://localhost:8000/docs) for the interactive API docs. `GET /health` and `GET /notes` should both work.
+   Open [http://localhost:8000/docs](http://localhost:8000/docs) for the interactive API docs. `GET /health` should work.
 
 5. Check that everything is connected:
 
@@ -70,7 +70,7 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5433/coffee
 
 The host port is **5433** so it does not conflict with a Postgres you may already have on 5432. You can connect with any client (psql, TablePlus, DBeaver, etc.) using those credentials, or run `make db-shell`.
 
-SQL files in `db/init/` run in filename order **only when the database volume is first created**. The sample `db/init/001_notes.sql` creates a `notes` table. After you add or change files there, run `make db-reset` to delete the data and apply them again. If you prefer a migration tool (Alembic, yoyo, dbmate, etc.), you may use one instead.
+SQL files in `db/init/` run in filename order **only when the database volume is first created**. `db/init/001_coffee_records.sql` creates the `coffee_records` and `ingest_audit` tables. After you add or change files there, run `make db-reset` to delete the data and apply them again. If you prefer a migration tool (Alembic, yoyo, dbmate, etc.), you may use one instead.
 
 ### Commands
 
@@ -238,7 +238,7 @@ docker --version
    make dev
    ```
 
-   Abre [http://localhost:8000/docs](http://localhost:8000/docs) para ver la documentación interactiva de la API. `GET /health` y `GET /notes` deberían funcionar.
+   Abre [http://localhost:8000/docs](http://localhost:8000/docs) para ver la documentación interactiva de la API. `GET /health` debería funcionar.
 
 5. Comprueba que todo está conectado:
 
@@ -256,7 +256,7 @@ DATABASE_URL=postgresql://postgres:postgres@localhost:5433/coffee
 
 El puerto del host es **5433** para no chocar con un Postgres que ya tengas en el 5432. Puedes conectarte con cualquier cliente (psql, TablePlus, DBeaver, etc.) usando esas credenciales, o ejecutar `make db-shell`.
 
-Los archivos SQL de `db/init/` se ejecutan en orden de nombre **solo cuando se crea el volumen de la base de datos por primera vez**. El ejemplo `db/init/001_notes.sql` crea una tabla `notes`. Después de agregar o cambiar archivos ahí, ejecuta `make db-reset` para borrar los datos y aplicarlos de nuevo. Si prefieres una herramienta de migraciones (Alembic, yoyo, dbmate, etc.), puedes usarla.
+Los archivos SQL de `db/init/` se ejecutan en orden de nombre **solo cuando se crea el volumen de la base de datos por primera vez**. `db/init/001_coffee_records.sql` crea las tablas `coffee_records` e `ingest_audit`. Después de agregar o cambiar archivos ahí, ejecuta `make db-reset` para borrar los datos y aplicarlos de nuevo. Si prefieres una herramienta de migraciones (Alembic, yoyo, dbmate, etc.), puedes usarla.
 
 ### Comandos
 
