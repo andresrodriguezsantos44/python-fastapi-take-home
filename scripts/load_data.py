@@ -5,6 +5,7 @@ Usage:
 """
 
 import argparse
+import io
 import sys
 from pathlib import Path
 
@@ -21,6 +22,9 @@ def main() -> None:
     parser = argparse.ArgumentParser(description="Load the coffee health CSV into Postgres.")
     parser.add_argument("csv_path", type=Path)
     args = parser.parse_args()
+    # A character the terminal cannot show must not turn a finished load into a failure.
+    if isinstance(sys.stdout, io.TextIOWrapper):
+        sys.stdout.reconfigure(errors="backslashreplace")
     try:
         with psycopg.connect(settings.database_url, connect_timeout=10) as conn:
             summary = load(conn, args.csv_path)

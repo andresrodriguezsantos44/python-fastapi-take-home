@@ -21,7 +21,12 @@ Country = Annotated[str, AfterValidator(normalize_country)]
 Whole = Annotated[int, Field(ge=0, le=1000)]
 
 
-Number = Annotated[Decimal, Field(ge=0, le=1000, decimal_places=2)]
+def _plain_zero(value: Decimal) -> Decimal:
+    """Zero keeps any exponent it was written with (0E-16384), and Postgres rejects huge ones."""
+    return value or Decimal(0)
+
+
+Number = Annotated[Decimal, Field(ge=0, le=1000, decimal_places=2), AfterValidator(_plain_zero)]
 
 
 class RecordFilters(BaseModel):

@@ -340,13 +340,13 @@ def test_simultaneous_loads_wait_for_each_other(committed_db: str, tmp_path: Pat
 
 
 def run_cli(
-    path: Path, database_url: str = settings.database_url
+    path: Path, database_url: str = settings.database_url, encoding: str = "utf-8"
 ) -> subprocess.CompletedProcess[str]:
     # The same command as `make load`, so its imports are tested too.
     return subprocess.run(
         [sys.executable, "scripts/load_data.py", str(path)],
         cwd=ROOT,
-        env=os.environ | {"DATABASE_URL": database_url},
+        env=os.environ | {"DATABASE_URL": database_url, "PYTHONIOENCODING": encoding},
         capture_output=True,
         text=True,
         timeout=60,
@@ -387,6 +387,15 @@ def test_cli_loads_and_prints_the_summary(committed_db: str) -> None:
         assert expected in output
     with psycopg.connect(committed_db) as conn:
         assert conn.execute("select count(*) from coffee_records").fetchone() == (9_975,)
+
+
+def test_cli_summary_survives_a_terminal_without_unicode(committed_db: str, tmp_path: Path) -> None:
+    file = write(tmp_path, row(1), row(2, TAIL.replace(b"Female", "Señora".encode())))
+
+    result = run_cli(file, committed_db, encoding="ascii")
+
+    assert result.returncode == 0, result.stderr
+    assert r"'Se\xf1ora' is not one of" in result.stdout
 
 
 def test_cli_reports_an_unreachable_database(tmp_path: Path) -> None:

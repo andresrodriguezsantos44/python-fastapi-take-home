@@ -236,6 +236,18 @@ def test_invalid_parameter(api: TestClient, query: str) -> None:
     assert response.status_code == 422, response.text
 
 
+@pytest.mark.parametrize("limit", ["min", "max"])
+@pytest.mark.parametrize("field", ["coffee_intake", "sleep_hours", "bmi"])
+@pytest.mark.parametrize("path", ["/records", "/records/summary"])
+def test_zero_with_a_huge_exponent_is_zero(
+    api: TestClient, path: str, field: str, limit: str
+) -> None:
+    # Postgres cannot store this exponent, but it is a valid way to write 0.
+    response, zero = (api.get(f"{path}?{limit}_{field}={v}") for v in ("0E-16384", "0"))
+    assert response.status_code == zero.status_code == 200, response.text
+    assert response.content == zero.content
+
+
 @pytest.mark.parametrize("field", ["age", "coffee_intake", "sleep_hours", "bmi"])
 def test_inverted_range(api: TestClient, field: str) -> None:
     error = get_error(api, f"min_{field}=20&max_{field}=10")
